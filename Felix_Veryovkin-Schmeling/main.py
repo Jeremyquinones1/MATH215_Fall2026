@@ -7,6 +7,7 @@ import customtkinter as ctk
 import tkinter.font as tkfont
 import io
 import sys
+import traceback
 
 from dotenv import load_dotenv
 from pylatexenc.latexwalker  import LatexWalker
@@ -46,6 +47,7 @@ ctk.set_default_color_theme("dark-blue")
 #class that gets the pretty rich formatted terminal output into the gui
 class TerminalStream:
 
+    #defines target output textbox along with default value states
     def __init__(self, textbox, source=None, mirror=True):
         self.textbox = textbox
         self.source = source
@@ -55,9 +57,13 @@ class TerminalStream:
         self._parser_console = Console(file=io.StringIO(), color_system="truecolor")
 
 
+    #this only exists to trick rich into "thinking" that the textbox defined by CTK is a real terminal, basically this is why/how the CTK textboox/gui window
+    # behave like a terminal
     def isatty(self):
         return True
 
+    #as the name suggests this is what 'writes' to the CTK gui terminal, intercepts the console.print() calls from the program when they are run
+    # and puts them in the 'threading' line to be run on the CTK gui, does this by interacting with self.textbox
     def write(self, text):
         if not text:
             return
@@ -72,29 +78,48 @@ class TerminalStream:
             pass
 
 
+    #just flushes the terminal output, flushing being forcing any print statements sitting in system RAM to go to their final output destination, this specific flush function
+    # flushes them to the IDE terminal, hence the self.source.flush() statement
     def flush(self):
         if self.mirror and self.source:
             self.source.flush()
 
+    #takes incoming text (that is already formatted in ANSI) and, line-by-line, turns each one into a rich text string/object and then outputs them with the correct rich formatting to the CTK gui
     def insert_text(self, formatted_text):
+
+        #the splitlines condition here makes sure that the function goes line-by-line, quicker that word-by-word and not as resource intensive as waiting for all the text to be
+        # outputted before converting it
         for i in formatted_text.splitlines(keepends=True):
+
+            #new line and cleanline just define what a new line is and what an empty ('clean') line of text is
             newline = i.endswith("\n")
             cleanline = i.rstrip("\r\n")
+
+            #this is where the magic happens, defines the variable rich text as a text object from the cleaned up lines
             richtext = Text.from_ansi(cleanline)
 
+            #loops over the text inside the rich text variable and pushes it to the CTK gui to be rendered with the proper rich formatting, contains definitions of a new line and a line end
             for i in richtext.render(self._parser_console, end="\n" if newline else""):
+
+                #checks to see if a line is an internal rich control code or just an empty line instead of a line containing text, skips these lines as they don't need to be seen by the user in the GUI
                 if i.control or not i.text:
                     continue
 
 
+                #initializing the tags tuple that contains the color and formatting tags from the RICH library
                 tags = ()
+
+                #pulls the style of each string in each line and stores it
                 style = i.style
 
+                #pulls the rich style information from each string (e.g. foreground and background), stores each style piece's value
+                # and then appends it to the tags tuple
                 if style:
                     foreground = style.color.get_truecolor(theme = MONOKAI).hex if (style.color and not style.color.is_default) else None
                     background = style.bgcolor.get_truecolor(theme = MONOKAI).hex if (style.bgcolor and not style.bgcolor.is_default) else None
                     underline = bool(style.underline)
 
+                    #if a string has a foreground/background/underline rich style tag, this series of loops pulls them and adds then to the tags tuple
                     if foreground or background or underline:
                         tag = f"s{foreground}_{background}_{underline}"
 
@@ -111,6 +136,7 @@ class TerminalStream:
                             self._configured_tags.add(tag)
                         tags = (tag,)
 
+                #if a string has a tags tuple, this taks that string and sends it to the CTK gui with the correct RICH style tags
                 if tags:
                     self.textbox.insert("end", i.text, tags)
                 else:
@@ -155,12 +181,13 @@ class App(ctk.CTk):
 
 
         #gui label w/args to make it look *pretty*
-        self.label = ctk.CTkLabel(self, text="", image=lulu_image, anchor = "center")
+        self.label = ctk.CTkLabel(self, text="", image=lulu_image, anchor = "n")
         self.label.pack(fill="x", padx=10, pady = (10,5))
 
         #testing button, may or may not be depracted and removed, all this does is trigger the "How May I help you?" prompt to get user input and actually start compute
-        self.button = ctk.CTkButton(self, text = "test button", command=self.start_lulu)
-        self.button.pack(padx=20, pady = 20)
+        # UPDATE: currently disabled after implementation of ctk entry bar
+        '''self.button = ctk.CTkButton(self, text = "test button", command=self.start_lulu)
+        self.button.pack(padx=20, pady = 20)'''
 
         #output box, with proper implementation, the program output that goes to the IDE terminal should be outputed to a proper textbox within the gui, this is that textboox
         self.output = ctk.CTkTextbox(self, width= 500, height = 350, font=(font, 14), wrap="none", fg_color = "#111111")
@@ -170,6 +197,7 @@ class App(ctk.CTk):
         #input bar, takes user input (query or exit command) and sends to 'ghost terminal' to execute
         self.query = ctk.CTkEntry(input_bar, placeholder_text = "How may I help you? (or type 'exit' to quit)", font=(font, 14), height=50)
         self.query.pack(side = "left", fill = "x", expand = True, padx = (0,10))
+        self.query.place(relx=0.5, rely=0.5, anchor="se")
         self.query.bind("<Return>", lambda event: self.start_lulu())
 
         #Terminal streaming that takes LULU output to terminal and pipes it to gui
@@ -225,19 +253,26 @@ class App(ctk.CTk):
     #intializes gui and uses python Threading library to get "parallel" compute, technically not true parallel compute as everything still runs on one thread, more like async compute
     # but that debate is irrelevant to this project (and more relevant to the rust variant of this project)
     def start_lulu(self):
+
+        #simple statment that checks whether or not the gui button is disabled (it disables automatically after getting clicked and remains disabled until the program finishes outputting it's resposne)
         if self.button.cget("state") == "disabled":
             return
         
-        
+        #just defines the query, this is 'old' logic that was in the original progam and has just moved to a different place
         query = self.query.get().strip()
         self.query.delete(0, "end")
 
+        #checker that tells the user that the program input cannot be blank (should be obvious why this is here)
         if not query:
             console.print(Panel.fit("[bright_red] Input cannot be blank. [/bright_red]", border_style = "bold red"))
             return
 
+
+        #prints program start statement and takes the user query
         console.print(f"\n[bright_green]How May I help you?[/bright_green] (or type 'exit' to quit) {query}")
 
+
+        #terminates the program if the 'exit' command is input
         if query.lower() == "exit":
             goodbye = Panel.fit("[bright_cyan]Goodbye (^_^)/ [/bright_cyan]", border_style="cyan")
             centered_goodbye = Align.center(goodbye)
@@ -245,11 +280,12 @@ class App(ctk.CTk):
             self.after(800, self.destroy)
             return
 
+        #future feature implementation, currently just outputs toggle test, in the future this will allow the user to switch from a local model to a cloud model of their choice using an api key of their own
         if query.lower() == "toggle":
             print("toggle test")
             return
 
-        
+        #defins the 'thinking' image for the program, this is a picture of lulu the cat looking like she is 'thinking'
         lulu_image2 = ctk.CTkImage(light_image=Image.open("lulu_image4.jpg"), dark_image=Image.open("lulu_image4.jpg"),size=(588, 292))
         self.label.configure(text = "", image=lulu_image2)
         self.button.configure(state="disabled")
@@ -300,7 +336,7 @@ class App(ctk.CTk):
     
             console.print(Panel.fit("[bright_yellow]Scraping sources[/bright_yellow]", border_style="bold yellow"))
             # console.print(f"[dodger_blue1]Source Count: {results_count}[/dodger_blue1]")
-            console.print(Panel.fit(f"[dodger_blue1]{len(direct_urls)} characters found[/dodger_blue1]"))
+            console.print(Panel.fit(f"[dodger_blue1]{len(final_scraped_content)} characters found[/dodger_blue1]"))
             #console.print(f"[grey]\n Raw characters from search results:\n {search_results}\n[/grey]")
     
     
@@ -314,7 +350,7 @@ class App(ctk.CTk):
             #LLM call through ollama, note the user query and scraped information from web are both including in the prompt given to the LLM
             response = ollama.chat(model='granite4:350m', messages=[{'role': 'user',
                 'content': f"Respond to the following user query using the information immediately following the query, list the websources used to determine your answer after your answer: {query}\n, Information: {final_scraped_content}"}],
-                options={'num_ctx': 32768,
+                options={'num_ctx': 65536,
                     'num_thread': 0,
                     'num_gpu':99,
                     'temperature': 1,
@@ -337,7 +373,7 @@ class App(ctk.CTk):
     
     
             #uses a Live panel
-            with Live(Panel(Markdown(output), title="[bright_cyan] Response [/bright_cyan]", border_style="cyan"), refresh_per_second = 120, console=console) as live_panel:
+            with Live(Panel(Markdown(output), title="[bright_cyan] Response [/bright_cyan]", border_style="cyan"), refresh_per_second = 1, console=console) as live_panel:
                 for i in response:
                     text = i['message']['content']
                     output += text
@@ -363,17 +399,23 @@ class App(ctk.CTk):
     
             time.sleep(10)
     
+        except Exception as e:
+            traceback.print_exc()
+            console.print(Panel.fit(f"[bright_red]Error: {e} [/bright_red]", border_style = "bold red"))
+
+        finally:
             self.after(0, self.lulu_complete)
-        except Exception:
-            return
 
     # just defines when the program has "finished", resets clickable box to being clickable again (it is disabled after being pressed to start the program)
     def lulu_complete(self):
+
+        #default lulu image where she is 'chilling', indicates that program has finish running
         lulu_image3 = ctk.CTkImage(light_image=Image.open("lulu_image3.jpg"), dark_image=Image.open("lulu_image3.jpg"),size=(512, 210))
         self.label.configure(text="", image = lulu_image3)
         self.button.configure(state="normal")
         self.query.configure(state="normal")
 
+# makes sure the program only runs when python main.py is typed into the IDE terminal instead of allowing the program to be run from anything else
 if __name__ == "__main__":
     app = App()
     app.mainloop()

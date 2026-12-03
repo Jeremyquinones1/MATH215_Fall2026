@@ -37,10 +37,70 @@ console = Console()
 
 class WebScraper:
 
+    #CSS selector dict for each 'trustworth' website, this is used in the scraping/crawling function further down in the class, basically just a list of html end points that refernce
+    # to links that come up from in-site searching
+
+    site_specific_CSS_selectors = {
+        "chem.libretexts.org":["a.mt-sortable-listing-link",
+                                "a.go-search-link",
+                                ".mt-search-results a[href]",
+                                ".mt-listing-detailed-title a"],
+        "name-reaction.com":["ul li a[href^='/']",
+                                "#content a[href^='/']",
+                                "main a[href]"],
+        "organicchemistrydata.org":[".gsc-webResult .gs-title a.gs-title",
+                                    ".gsc-webResult a.gs-title",
+                                    ".gsc-results a[data-ctorig]",
+                                    ".search-results a[href]",
+                                    "main a[href]"],
+        "masterorganicchemistry.com":["article h2 a",
+                                    "h2.entry-title a",
+                                    ".entry-title a"],
+        "stenutz.eu":["table a[href]",
+                        "main a[href]",
+                        "body a[href]"],
+        "dlmf.nist.gov":[".ltx_search_results a.ltx_ref",
+                            ".ltx_page_content a.ltx_ref",
+                            "main a[href]"],
+        "mathworld.wolfram.com":["#searchresults a[href$='.html']",
+                                "a[href$='.html']"],
+        "math.libretexts.org":["a.mt-sortable-listing-link",
+                                "a.go-search-link",
+                                ".mt-search-results a[href]",
+                                ".mt-listing-detailed-title a"],
+        "en.wikipedia.org":[".mw-search-result-heading a"],
+    }
+
+    #html tags that point to thinks other than content (e.g. carts, signup pages, etc...), this tuple holds them so that the extraction/scraping/crwaling functionality can just skip them whenever it sees on of thses tags
+    ignored_htmls_tags = (
+        "/special:", #project lulu is **special** :L
+        "/search",
+        "search.php", #php? what a reference, who is still using php in 2026, archaic ahh language
+        "/login", #no logins, project lulu is a ghost
+        "/signup", #signing up for things is how they steal and sell your data
+        "/register", #why would you register for something??
+        "/account",
+        "/contact",
+        "/about",
+        "/privacy", 
+        "/terms", #the nemisis of project lulu, we operate in the grey area of TOS
+        "/help",
+        "/category:",
+        "/tag/",
+        "/author/",
+        "/wp-login",
+        "/cart",
+        "/donate",
+        "action=edit",
+        "mail:to",
+        "javascript:" #BOOOOOO!!! JS sucksssss :P
+    )
+
+
     def __init__(self, api_key=None):
         self.api_key = api_key
 
-
+    #function name is self-explanatory, just takes mathjax (the JS math language) and converts it to LaTeX (the best programming language btw) so the local LLM can understand scraped math content better
     def mathjax_to_latex(self, soup):
 
         if not soup:
@@ -64,7 +124,7 @@ class WebScraper:
 
         return soup
 
-    #deprecated html_cleaning function that was used in the search_refinedment file but that file got outdated by the updated direct-to-url search function,
+    #deprecated html_cleaning function that was used in the search_refinedment file but that file got superceded by the updated direct-to-url search function,
     # html_to_text function will remain in the codebase incase it finds future use
     def html_to_text(self, html_content, url):
         if not html_content:
@@ -112,7 +172,36 @@ class WebScraper:
         pattern = r'\b' + re.escape(keyword) + r'\b'
         return bool(re.search(pattern, text))
 
+    #function that just waits for JS elements to render after visiting a webpage
+    def js_loader(self, page, url, timeout=20000):
+        page.goto(url, wait_until="domcontentloaded", timeout=timeout)
+        try:
+            #waits for a page to report no more network transmission, ensuring the page is loaded
+            page.wait_for_load_state("networkidle", timeout=6000)
+        except Exception:
+            #page timeout (happes when a website is down usually, or a new JS bug has been discovered that forces everyone to update their websites)
+            page.wait_for_timeout(1000)
 
+    #simple function that checks whether or not the url that gets passed to the scraper is a search endpoint page or something else
+    def is_search(self, current_url):
+        url_lower = current_url.lower()
+
+        search_indicators = (
+            "special:search",
+            "/search/",
+            "/search?",
+            "search.php",
+            "?s=",
+            "?q=",
+            "?query=",
+            "&query=",
+            "?value="
+        )
+
+        return any(indicator in url_lower for indicator in search_indicators)
+
+
+    #search function that just filters and goes to the search endpoints
     def search(self, query):
         timer_start = time.time()
         query_search = query.lower()
@@ -414,7 +503,7 @@ class WebScraper:
                 f"https://www.masterorganicchemistry.com/?s={query}",
                 f"https://stenutz.eu/chem/search.php?n={query}",
                 f"https://en.wikipedia.org/w/index.php?search={query}&title=Special:Search&ns0=1"]
-            console.print("f[bright_green]general chemistry[/bright_green], \n {filtered_search_domains}")
+            console.print(f"[bright_green]general chemistry[/bright_green], \n {filtered_search_domains}")
         else:
             filtered_search_domains = [
                 f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
@@ -446,6 +535,95 @@ class WebScraper:
         console.print(f"[deep_pink1]Google search took: {timer_end} seconds [/deep_pink1]")
         return results
 
+    #helper function that cleans up and collects "good" (valid) internal content urls
+    def add_links(self, anchor_tags, current_url, current_host_site, max_links, seen_urls, seen):
+
+        #loopps through anchor tags
+        for i in anchor_tags:
+
+            #building href (hypertext reference) for each anchor tag to see if the tag points to a content or not
+            href = i.get("data-ctorig") or i.get("href")
+            if not href:
+                continue
+
+            href = href.strip()
+            if not href or href.startswith("#"):
+                continue
+
+            #building url defininitions as well as parsed url link for each internal url link so that they can be handled later
+            full_url = urllib.parse.urljoin(current_url, href)
+            full_url, _ = urllib.parse.urldefrag(full_url)
+            parsed_link = urllib.parse.urlparse(full_url)
+
+            #breaks for loop if the link is and http or if the internal link the exact same as the current host site
+            if parsed_link.scheme not in ("http", "https"):
+                continue
+            if parsed_link.netloc.lower().removeprefix("www.") != current_host_site:
+                continue
+
+
+            #checks url against not useful html tags and skips that url if it has any of those tags
+            lower_url = full_url.lower()
+            if any(bad in lower_url for bad in self.ignored_htmls_tags):
+                continue
+
+            #skips over a url if it's anchor text isn't long enough to be meaningful and indicate relevant information
+            link_text = i.get_text(" ", strip=True)
+            if len(link_text) < 3:
+                continue
+
+            #checks if the url being looked at has already been looked at or not, appends it to the list of seen urls if it has not been
+            if full_url not in seen:
+                seen.add(full_url)
+                seen_urls.append(full_url)
+                if len(seen_urls) >= max_links:
+                    return True
+        return False
+
+
+        
+    #helper functoin that pulls internal search urls which point to actual content, this is needed since the new direct-to-endpoint search functionality yields a bunch of internal search pages that all have internal links that point to pages containing content on the host website
+    def internal_url_extraction(self, html_content, current_url, maxlinks=2):
+        #declares a soup variable using BS that makes html content into a serachable entity
+        soup = BeautifulSoup(html_content, "html.parser")
+        
+        #gets current url
+        parsed_current_url = urllib.parse.urlparse(current_url)
+        
+        #defines the current host site using the netlocation built in function, also removes the www prefix from sites since that's a given atp
+        current_host_site = parsed_current_url.netloc.lower().removeprefix("www.")
+
+        #list of urls that have been seen by the function
+        seen_urls = []
+
+        #set of seen urls
+        seen = set()
+
+        selectors = self.site_specific_CSS_selectors.get(current_host_site, [])
+
+        #loops through specific CSS selectors and if a tag matches, sends it to the link add helper function which does it's thing and returns the updated list of seen urls
+        for i in selectors:
+            matched_tags = soup.select(i)
+            if matched_tags and self.add_links(matched_tags, current_url, current_host_site, maxlinks, seen_urls, seen):
+                return seen_urls
+
+
+        #removes html junk from any unseen url
+        if not seen_urls:
+            for junk in soup(["script", "style", "nav", "header", "footer", "aside", "form"]):
+                junk.decompose()
+
+            #defines what the actual relevant content from a webpage is using a series of soup filters
+            content = (
+                soup.find("main") or soup.find(id="mw-content-text") or soup.find(id="main-content")
+                or soup.find(class_="mt-content-container") or soup.find(id="content") or soup.body or soup
+            )
+
+            self.add_links(content.find_all("a", href = True), current_url, current_host_site, maxlinks, seen_urls, seen)
+
+        return seen_urls
+
+
 
 
     def extract(self, urls):
@@ -460,6 +638,8 @@ class WebScraper:
         '''
 
         with sync_playwright() as p:
+
+            #launches headless chrome browswer with necessary tags to "trick" websites into thinking a user is visiting them
             browser = p.chromium.launch(
                 headless = True,
                 args=["--disable-blink-features=AutomationControlled", "--window-size=1920,1080"]
@@ -469,7 +649,9 @@ class WebScraper:
                 viewport={"width": 1920, "height": 1080}
             )
 
-            for url in urls:
+            #deprecated search logic, superceeded by internal_url_extraction and add_links, this had to be done
+            # since the old search logic was based around the google search approach and hadn't been update for the direct-to-endpoint search logic
+            '''for url in urls:
                 page = context.new_page()
                 try:
                     parsed_url = urllib.parse.urlparse(url)
@@ -481,7 +663,7 @@ class WebScraper:
 
 
                     #image reading with OCR is disabled due to complications with running easyocr across different machines, enable at your own choice by uncommenting this code
-                    '''
+                    
                     try:
                         for img_element in page.locator("img").all():
                             box = img_element.bounding_box()
@@ -498,7 +680,7 @@ class WebScraper:
 
                     except Exception as ocr_err:
                         pass
-                    '''
+                    
 
                     html_content = page.content()
 
@@ -512,7 +694,73 @@ class WebScraper:
                 except Exception as e:
                     console.print(f"[bright_red] Error, skipped endpoint {url} due to {e}")
                 finally:
+                    page.close()'''
+
+            #new search logic, loops through each site and url in the list of urls returned by the search function
+            for site_idx, search_url in enumerate(urls, start=1):
+                #loading page
+                page = context.new_page()
+
+                
+                try:
+                    parsed_url = urllib.parse.urlparse(search_url)
+                    domain = parsed_url.netloc
+                    safe_domain = re.sub(r"[^a-zA-Z0-9]+", "_", domain)
+                    console.print(f"[slate_blue1]Visiting page ({site_idx}/{len(urls)}): {domain}[/slate_blue1]")
+
+                    #calling js loader to allow javascript elements to load
+                    self.js_loader(page, search_url, timeout=20000)
+
+                    #taking debugging screenshot to confirm that this works in testing
+                    page.screenshot(path=f"site screenshot for{safe_domain}.png", full_page=True)
+
+                    #if the search result is a direct page just scrapes the content off that page and appends it to the content list
+                    if not self.is_search(page.url):
+                        console.print(f"[slate_blue1]Search landed directly on an article for {page.url}[/slate_blue1]")
+                        results_list.append({"url":page.url,"content":page.content()})
+                        continue
+
+                    #if the search result is not a direct page, storing content of the internal search result and then calling the internal link extraction function
+                    search_html = page.content()
+                    article_urls = self.internal_url_extraction(search_html, page.url, maxlinks=2)
+
+                    #if the internal search url function returns False, extract prints a statement saying that no internal links weere found
+                    if not article_urls:
+                        console.print(f"[slate_blue1]No internal links found on: {domain}[/slate_blue1]")
+
+                    #if the internal search url function returns true, outputs the number of links found on that domain
+                    console.print(f"[slate_blue1]Found {len(article_urls)} internal links on: {domain}[/slate_blue1]")
+                    
+                    #outputting each internal link pulled from the internal search function
+                    for i in article_urls:
+                        console.print(f"-> {i}")
+
+                    #loops through internal links returned by internal search function
+                    for article_idx, article_url in enumerate(article_urls, start = 1):
+                        try:
+                            #loading JS content for each internal link
+                            self.js_loader(page, article_url, timeout=20000)
+
+                            #debugging screenshot for each internal link
+                            page.screenshot(path=f"site screenshot for {site_idx}_{safe_domain}.png", full_page = True)
+
+                            #defining and pull the html content from each internal link
+                            article_html = page.content()
+
+                            #appending the scraped content from each internal link
+                            results_list.append({"url":page.url, "raw_content":article_html})
+                            
+                        #error message output if scraping internal link failed
+                        except Exception as article_error:
+                            console.print(f"[bright_red]Error for article {article_url}: {article_error}[/bright_red]")
+
+                #error message output if a search url failed
+                except Exception as e:
+                    console.print(f"[bright_red] Error at endpoint: {search_url}: {e}[/bright_red]")
+
+                finally:
                     page.close()
+                    
 
             context.close()
             browser.close()

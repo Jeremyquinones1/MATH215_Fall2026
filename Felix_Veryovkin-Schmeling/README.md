@@ -57,6 +57,12 @@ pip install ollama customtkinter dotenv pylatexenc rich tavily pillow torch scik
 ```
   Pip will automaticall installed any packages that are missing and will no re-install packages that are already present.
 
+5. After installing all the neccessary python packages, ensure that the playwright chromium headless browser is installed using the following command:
+
+```
+python -m playwright install chromium
+```
+
 5. Now Project LULU should be ready to run, simply type the following into the VSCode terminal:
 ```
 python main.py
