@@ -1,30 +1,12 @@
-import asyncio
 import urllib.parse
-import os
 import time
-import ollama
 import re
-import random
-import torch
-import sklearn
-import io
 
-#easyocr image reading is disabled in order to ensure smooth running of the program on any machine, enable at your own discretion or need
-#import easyocr
-
-
-from dotenv import load_dotenv
 
 #all the rich. imports are just so the terminal output looks pretty with colors and things
 from rich.console import Console
-from rich.markdown import Markdown
 from rich.panel import Panel
-from rich.prompt import Prompt
 
-#pylatexenc import that allows for conversion of unicode into LaTeX string, which is useful for when the final
-# query and data are send to the LLM, so it can understand exactly what functions are being asked about
-from pylatexenc.latexwalker  import LatexWalker
-from pylatexenc.latex2text import LatexNodes2Text
 
 #playwright headless browser and beautiful soup html parser imports
 from playwright.sync_api import sync_playwright
@@ -205,34 +187,18 @@ class WebScraper:
     def search(self, query):
         timer_start = time.time()
         query_search = query.lower()
-        query = urllib.parse.quote_plus(query)
-
-        #old trusted sources is temp var that will be removed eventually
-        '''OLD_trusted_sources = ["mathworld.wolfram.com", "ocw.mit.edu", "proofwiki.org",
-                "dlmf.nist.gov", "wikipedia.org",
-                "math.libretexts.org", "integral-table.com", "settheory.net","pubchem.ncbi.nlm.nih.gov", "chemistrysteps.com", "ebi.ac.uk", "webqc.org",
-                "wikipedia.org", "stenutz.eu", "masterorganicchemistry.com", "jglobal.jst.go.jp",
-                "organicchemistrydata.org", "ocw.mit.edu",  "organic-chemistry.org", "chem.libretexts.org", "evans.rc.fas.harvard.edu",
-                "chem.rochester.edu","chemspider.com", "chembk.com", "acs.org", "rsc.org",
-                "name-reaction.com", "chemistry.msu.edu","webbook.nist.gov"]'''
+        web_query = urllib.parse.quote_plus(query)
 
         #sources_search_urls is the current master-list of all direct-search urls
-        sources_search_urls = [f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                                f"https://www.name-reaction.com/{query}",
-                                f"https://organicchemistrydata.org/search/?q={query}",
-                                f"https://www.masterorganicchemistry.com/?s={query}",
-                                f"https://stenutz.eu/chem/search.php?n={query}",
-                                f"https://dlmf.nist.gov/search/search?q={query}",
-                                f"https://mathworld.wolfram.com/search/?query={query}",
-                                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                                f"https://en.wikipedia.org/w/index.php?search={query}&title=Special:Search&ns0=1"]
-
-        #chem_sources and math_sources are work-in-progress compiliations of all all trustworthy sources with websites that make sense and are feasible to use for webscraping,
-        # it is worth noting that these variables can and will most likely be expanded and updated in future releases, as they are very lean currently and it takes a considerable
-        # amount of time to find 'niche' websites on math and chem and then test them to see if they will fit the usecase of the program
-        chem_sources = ["name-reaction.com", "chem.libretexts.org", "organicchemistrydata.org", "masterorganicchemistry.com", "stenutz.eu/chem/search.php", "cssp.chemspider.com"]
-
-        math_sources = ["dlmf.nist.gov", "mathworld.wolfram.com", "math.libretexts.org", "settheory.net"]
+        sources_search_urls = [f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                                f"https://www.name-reaction.com/{web_query}",
+                                f"https://organicchemistrydata.org/search/?q={web_query}",
+                                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                                f"https://stenutz.eu/chem/search.php?n={web_query}",
+                                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                                f"https://en.wikipedia.org/w/index.php?search={web_query}&title=Special:Search&ns0=1"]
 
 
 
@@ -361,169 +327,169 @@ class WebScraper:
         #hardcoded if/else block that compares query words to hardcoded keyword list and then
         if any(self.keyword_match_filter(i, query_search) for i in abstract_algebra_and_number_theory_keywords):
             filtered_search_domains = [
-                f"https://dlmf.nist.gov/search/search?q={query}",
-                f"https://mathworld.wolfram.com/search/?query={query}",
-                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki"
+                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki"
             ]
-            console.print(f"[bright_green]abstract algebra and number theory[/bright_green], \n {filtered_search_domains}")
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Abstract Algebra and Number Theory[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in linear_algebra_and_vector_calculus_keywords):
             filtered_search_domains = [
-                f"https://dlmf.nist.gov/search/search?q={query}",
-                f"https://mathworld.wolfram.com/search/?query={query}",
-                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki"
+                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki"
             ]
-            console.print("[bright_green]linear algebra and vector calculus[/bright_green]")
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Linear algebra and Vector calculus[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in calculus_and_real_analysis_keywords):
             filtered_search_domains = [
-                f"https://dlmf.nist.gov/search/search?q={query}",
-                f"https://mathworld.wolfram.com/search/?query={query}",
-                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki"
+                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki"
             ]
-            console.print(f"[bright_green]calculus and real analysis[/bright_green], \n {filtered_search_domains}")
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Calculus and Real Analysis[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in diff_eq_and_math_based_physics_keywords):
             filtered_search_domains = [
-                f"https://dlmf.nist.gov/search/search?q={query}",
-                f"https://mathworld.wolfram.com/search/?query={query}",
-                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki"
+                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki"
             ]
-            console.print(f"[bright_green]differential equations[/bright_green], \n {filtered_search_domains}")
+            console.print("[dark_orange3]Category[/dark_orange3] [bright_green]Differential Equations[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in geometry_and_topology_keywords):
             filtered_search_domains = [
-                f"https://dlmf.nist.gov/search/search?q={query}",
-                f"https://mathworld.wolfram.com/search/?query={query}",
-                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki"
+                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki"
             ]
-            console.print(f"[bright_green]geometry and topology[/bright_green], \n {filtered_search_domains}")
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Geometry and Topology[bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in advanced_topology_and_differential_geometry_keywords):
             filtered_search_domains = [
-                f"https://dlmf.nist.gov/search/search?q={query}",
-                f"https://mathworld.wolfram.com/search/?query={query}",
-                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki"
+                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki"
             ]
-            console.print(f"[bright_green]advanced topology and differential geometry[/bright_green], \n {filtered_search_domains}")
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Advanced Topology and Differential Geometry[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in statistics_and_probability_keywords):
             filtered_search_domains = [
-                f"https://dlmf.nist.gov/search/search?q={query}",
-                f"https://mathworld.wolfram.com/search/?query={query}",
-                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki"
+                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki"
             ]
-            console.print(f"[bright_green]statistics and probability[/bright_green], \n {filtered_search_domains}")
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Statistics and Probability[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in combinatronics_keywords):
             filtered_search_domains = [
-                f"https://dlmf.nist.gov/search/search?q={query}",
-                f"https://mathworld.wolfram.com/search/?query={query}",
-                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki"
+                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki"
             ]
-            console.print(f"[bright_green]combinatronics[/bright_green], \n {filtered_search_domains}")
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Combinatronics[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in general_math_keywords):
             filtered_search_domains = [
-                f"https://dlmf.nist.gov/search/search?q={query}",
-                f"https://mathworld.wolfram.com/search/?query={query}",
-                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://en.wikipedia.org/w/index.php?search={query}&title=Special:Search&ns0=1"
+                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://en.wikipedia.org/w/index.php?search={web_query}&title=Special:Search&ns0=1"
             ]
-            console.print(f"[bright_green]general mathematics[/bright_green], \n {filtered_search_domains}")
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]General Mathematics[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in physical_chem_and_quantum_mechanics_keywords):
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}"]
-            console.print(f"[bright_green]physical chem[/bright_green], \n {filtered_search_domains}")
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}"]
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Physical Chemistry[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in thermodynamics_and_kinetics_keywords):
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}"]
-            console.print(f"[bright_green]thermodynamics and kinetics[/bright_green], \n {filtered_search_domains}")
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}"]
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Thermodynamics and Kinetics[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in inorganic_chemistry_keywords):
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}"]
-            console.print(f"[bright_green]inorganic chemistry[/bright_green], \n {filtered_search_domains}")
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}"]
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Inorganic Chemistry[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in electrochemistry_keywords):
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}"]
-            console.print(f"[bright_green]electrochemistry[/bright_green], \n {filtered_search_domains}")
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}"]
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Electrochemistry[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in general_organic_chemistry_keywords):
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}"]
-            console.print(f"[bright_green]organic chemistry[/bright_green], \n {filtered_search_domains}")
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}"]
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Organic Chemistry[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in sterochemistry_keywords):
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}"]
-            console.print(f"[bright_green]sterochemistry[/bright_green], \n {filtered_search_domains}")
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}"]
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Sterochemistry[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in reaction_keywords):
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}"]
-            console.print(f"[bright_green]reactions[/bright_green],, \n {filtered_search_domains}")
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}"]
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Reactions[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in lab_methods_keywords):
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}"]
-            console.print(f"[bright_green]lab[/bright_green], \n {filtered_search_domains}")
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}"]
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Lab Techniques[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in analytical_chemistry_keywords):
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}"]
-            console.print(f"[bright_green]analytical chemistry[/bright_green], \n {filtered_search_domains}")
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}"]
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]Analytical Chemistry[/bright_green]")
         elif any(self.keyword_match_filter(i, query_search) for i in general_chemistry_keywords):
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}",
-                f"https://en.wikipedia.org/w/index.php?search={query}&title=Special:Search&ns0=1"]
-            console.print(f"[bright_green]general chemistry[/bright_green], \n {filtered_search_domains}")
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}",
+                f"https://en.wikipedia.org/w/index.php?search={web_query}&title=Special:Search&ns0=1"]
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]General Chemistry[/bright_green]")
         else:
             filtered_search_domains = [
-                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://www.name-reaction.com/{query}",
-                f"https://organicchemistrydata.org/search/?q={query}",
-                f"https://www.masterorganicchemistry.com/?s={query}",
-                f"https://stenutz.eu/chem/search.php?n={query}",
-                f"https://dlmf.nist.gov/search/search?q={query}",
-                f"https://mathworld.wolfram.com/search/?query={query}",
-                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={query}&type=wiki",
-                f"https://en.wikipedia.org/w/index.php?search={query}&title=Special:Search&ns0=1"
+                f"https://chem.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://www.name-reaction.com/{web_query}",
+                f"https://organicchemistrydata.org/search/?q={web_query}",
+                f"https://www.masterorganicchemistry.com/?s={web_query}",
+                f"https://stenutz.eu/chem/search.php?n={web_query}",
+                f"https://dlmf.nist.gov/search/search?q={web_query}",
+                f"https://mathworld.wolfram.com/search/?query={web_query}",
+                f"https://math.libretexts.org/Special:Search?qid=&fpid=230&fpth=&query={web_query}&type=wiki",
+                f"https://en.wikipedia.org/w/index.php?search={web_query}&title=Special:Search&ns0=1"
             ]
-            console.print(f"[bright_green]other[/bright_green], \n {filtered_search_domains}")
+            console.print("[dark_orange3]Category:[/dark_orange3] [bright_green]General[/bright_green]")
 
 
 
         results = []
 
         try:
-            console.print(f"[bright_cyan] Directly visiting websources for: {query}[/bright_cyan]")
+            console.print(f"[dark_orange3]Websources successfully found for:[/dark_orange3] [bright_green]'{query}'[/bright_green]")
 
             for url in filtered_search_domains:
                 results.append(url)
@@ -532,7 +498,7 @@ class WebScraper:
             console.print(f"[bright_red]Search Error: {e} [/bright_red]")
 
         timer_end = time.time() - timer_start
-        console.print(f"[deep_pink1]Google search took: {timer_end} seconds [/deep_pink1]")
+        console.print(f"[deep_pink1]Search took: {timer_end:.6f} seconds [/deep_pink1]\n")
         return results
 
     #helper function that cleans up and collects "good" (valid) internal content urls
@@ -583,7 +549,7 @@ class WebScraper:
 
         
     #helper functoin that pulls internal search urls which point to actual content, this is needed since the new direct-to-endpoint search functionality yields a bunch of internal search pages that all have internal links that point to pages containing content on the host website
-    def internal_url_extraction(self, html_content, current_url, maxlinks=2):
+    def internal_url_extraction(self, html_content, current_url, maxlinks):
         #declares a soup variable using BS that makes html content into a serachable entity
         soup = BeautifulSoup(html_content, "html.parser")
         
@@ -627,15 +593,8 @@ class WebScraper:
 
 
     def extract(self, urls):
-        rendering = Panel.fit(f"[pink] Rendering {len(urls)} urls [/pink]")
-        console.print(f"[pink]{rendering}[/pink]")
         results_list = []
 
-        '''
-        if not hasattr(self, 'ocr_reader'):
-            import easyocr
-            self.ocr_reader = easyocr.Reader(['en'], gpu=True)
-        '''
 
         with sync_playwright() as p:
 
@@ -649,52 +608,6 @@ class WebScraper:
                 viewport={"width": 1920, "height": 1080}
             )
 
-            #deprecated search logic, superceeded by internal_url_extraction and add_links, this had to be done
-            # since the old search logic was based around the google search approach and hadn't been update for the direct-to-endpoint search logic
-            '''for url in urls:
-                page = context.new_page()
-                try:
-                    parsed_url = urllib.parse.urlparse(url)
-                    base_url = f"{parsed_url.scheme}://{parsed_url.netloc}"
-                    console.print(f"[grey] Rendering content from {base_url} [/grey]")
-
-                    page.goto(url, wait_until='networkidle', timeout = 10000)
-                    page.screenshot(path="debugging_screenshot1.png", full_page=True)
-
-
-                    #image reading with OCR is disabled due to complications with running easyocr across different machines, enable at your own choice by uncommenting this code
-                    
-                    try:
-                        for img_element in page.locator("img").all():
-                            box = img_element.bounding_box()
-                            ocr_text = ""
-
-                            if box and box['width'] > 50 and box['height'] > 50:
-                                img_bytes = img_element.screenshot(timeout=1500)
-                                words = self.ocr_reader.readtext(img_bytes)
-                                ocr_text = " ".join([w[1] for w in words]).strip()
-
-                            if ocr_text:
-                                safe_ocr = ocr_text.replace("'", "\\'").replace('"', '\\"')
-                                img_element.evaluate(f"(el) => el.setAttribute('data-ocr-text', '{safe_ocr}')")
-
-                    except Exception as ocr_err:
-                        pass
-                    
-
-                    html_content = page.content()
-
-                    soup = BeautifulSoup(html_content, 'html.parser')
-
-                    results_list.append({
-                        "url":url,
-                        "raw_content":html_content
-                    })
-
-                except Exception as e:
-                    console.print(f"[bright_red] Error, skipped endpoint {url} due to {e}")
-                finally:
-                    page.close()'''
 
             #new search logic, loops through each site and url in the list of urls returned by the search function
             for site_idx, search_url in enumerate(urls, start=1):
@@ -711,8 +624,6 @@ class WebScraper:
                     #calling js loader to allow javascript elements to load
                     self.js_loader(page, search_url, timeout=20000)
 
-                    #taking debugging screenshot to confirm that this works in testing
-                    page.screenshot(path=f"site screenshot for{safe_domain}.png", full_page=True)
 
                     #if the search result is a direct page just scrapes the content off that page and appends it to the content list
                     if not self.is_search(page.url):
@@ -722,6 +633,9 @@ class WebScraper:
 
                     #if the search result is not a direct page, storing content of the internal search result and then calling the internal link extraction function
                     search_html = page.content()
+
+                    
+                    #***************CHANGE THE VALUE OF MAXLINKS IF YOU WANT TO INCREASE THE NUMBER OF SEARCH RESULTS PULLED FROM EACH WEBSITE**************
                     article_urls = self.internal_url_extraction(search_html, page.url, maxlinks=2)
 
                     #if the internal search url function returns False, extract prints a statement saying that no internal links weere found
@@ -733,16 +647,13 @@ class WebScraper:
                     
                     #outputting each internal link pulled from the internal search function
                     for i in article_urls:
-                        console.print(f"-> {i}")
+                        console.print(f"-> {i}\n")
 
                     #loops through internal links returned by internal search function
                     for article_idx, article_url in enumerate(article_urls, start = 1):
                         try:
                             #loading JS content for each internal link
                             self.js_loader(page, article_url, timeout=20000)
-
-                            #debugging screenshot for each internal link
-                            page.screenshot(path=f"site screenshot for {site_idx}_{safe_domain}.png", full_page = True)
 
                             #defining and pull the html content from each internal link
                             article_html = page.content()
@@ -752,11 +663,11 @@ class WebScraper:
                             
                         #error message output if scraping internal link failed
                         except Exception as article_error:
-                            console.print(f"[bright_red]Error for article {article_url}: {article_error}[/bright_red]")
+                            console.print(f"[bright_red]Error for article {article_url}: {article_error}[/bright_red]\n")
 
                 #error message output if a search url failed
                 except Exception as e:
-                    console.print(f"[bright_red] Error at endpoint: {search_url}: {e}[/bright_red]")
+                    console.print(f"[bright_red] Error at endpoint: {search_url}: {e}[/bright_red]\n")
 
                 finally:
                     page.close()

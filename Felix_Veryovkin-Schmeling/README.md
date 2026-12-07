@@ -5,8 +5,8 @@
 
     (*ollama is needed to actually get the program to run*)
 
-    After downloading Ollama on your machine, a model download is necessary, the specific model needed is: granite4:350m
-    Model page: https://ollama.com/library/granite4:350m (follow the instructions on the model page to get it installed)
+    After downloading Ollama on your machine, a model download is necessary, the specific model needed is: granite4:1b-h-q8_0
+    Model page: https://ollama.com/library/granite4:1b-h-q8_0 (follow the instructions on the model page to get it installed)
 
  - VSCode *(or a comparable IDE, but VSCode is simplest)*, availabe for download at: https://code.visualstudio.com/download
 
@@ -19,17 +19,13 @@
  3. dotenv
  4. pylatexenc
  5. rich
- 6. tavily
- 7. pillow
- 9. torch
- 10. scikit-learn
- 11. easyocr
- 12. playwright
- 13. bs4
+ 6. pillow
+ 7. playwright
+ 8. bs4
 
  * To install the python packages run the following command using (ctrl + shift + v) in the vscode terminal
     ``` 
-    pip install ollama customtkinter dotenv pylatexenc rich tavily pillow torch scikit-learn easyocr playwright bs4
+    pip install ollama customtkinter dotenv pylatexenc rich pillow playwright bs4
     ```
 
 
@@ -46,16 +42,16 @@
  ```
  ollama
  ```
-  in the VSCode terminal, if the command doesn't fail, Ollama is installed, if the command does fail, install Ollama following the instructions available at: https://ollama.com/download. After Ollama installed, run the following command to download the neccessary model to run Project LULU:
+  in the VSCode terminal, if the command doesn't fail, Ollama is installed, if the command does fail, install Ollama following the instructions available at: https://ollama.com/download. After Ollama is nstalled, run the following command to download the neccessary model to run Project LULU:
  ```
-ollama pull granite4:350m
+ollama pull granite4:1b-h-q8_0
  ```
 
 4. Make sure all the neccessary python packages are installed by typing the following into the VSCode terminal:
 ```
-pip install ollama customtkinter dotenv pylatexenc rich tavily pillow torch scikit-learn easyocr playwright bs4
+pip install ollama customtkinter dotenv pylatexenc rich pillow playwright bs4
 ```
-  Pip will automaticall installed any packages that are missing and will no re-install packages that are already present.
+  Pip will automatically install any packages that are missing and will no re-install packages that are already present.
 
 5. After installing all the neccessary python packages, ensure that the playwright chromium headless browser is installed using the following command:
 
